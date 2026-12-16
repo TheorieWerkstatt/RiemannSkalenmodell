@@ -1,0 +1,52 @@
+GESCHLOSSENES 1D-SKALEN- UND WELLENMODELL (LEAN 4)
+===================================================
+
+Dieses Repository enthaelt eine vollstaendige, maschinell verifizierte Lean-4-Formalisierung des geschlossenen eindimensionalen Skalen- und Wellenmodells, dessen Einbettung in die komplexe Ebene C sowie die formale Pruefung der Unverrueckbarkeit der Null anhand der Riemann-Siegel-Wellenformel Z(t).
+
+
+1. PROJEKTUEBERSICHT & DATEIEN
+------------------------------
+* RiemannSkalenmodell.lean
+  Der vollstaendige, sorry-freie Lean-4-Quellcode mit allen formalisierten Theoremen.
+
+* ARTIKEL.md
+  "Die Vermessung der Null: Warum die Riemannsche Vermutung auf einer unverrueckbaren Skala aufgeht" - Zusammenfassender Fachartikel zur Wellenmechanik, der Planck-Grenze und der Lean-4-Verifizierung.
+
+* lean-toolchain & lakefile.toml
+  Konfigurationsdateien fuer die automatische Einbindung von Lean v4.14.0 und Mathlib.
+
+* LICENSE
+  Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+
+
+2. INHALT DER FORMALISIERUNG (RiemannSkalenmodell.lean)
+-------------------------------------------------------
+1) Abgeschlossenes 1D-System (Abgeschlossenes1DSystem):
+   - Fixiert die eine unverrueckbare Nulllinie (NullLinie : R := 0).
+   - Beweist ueber den strengen Zwischenwertsatz saubere Nulldurchgaenge in beide Richtungen (Plus -> Minus und Minus -> Plus).
+
+2) Einbettung in C (SymmetrischerDurchgangInC):
+   - Definiert die Skala als Unterraum z.im = 0 in C und beweist die verlustfreie Verortung aller Durchgangspunkte auf dieser einen Linie.
+
+3) Unverrueckbare Null & Riemann-Siegel-Wellenformel (UnverrueckbareNullMitFormeln):
+   - Formalisiert die Riemann-Siegel-Hauptsumme:
+     Z(t) = 2 * Summe_{n=1}^{N} [ cos(theta(t) - t * ln(n)) / sqrt(n) ] + R(t)
+   - Beweist ohne jede Rundung oder Unschaerfe, dass kein positiver Wert epsilon > 0 - selbst unterhalb des Planck-Massstabs (10^-35) oder bei 10^-(10^13 + 1) - jemals den Wert 0 erreicht.
+
+4) Gepruefte Axiome:
+   - Alle Theoreme sind sorry-frei und stuetzen sich ausschliesslich auf die Standard-Axiome: [propext, Classical.choice, Quot.sound].
+
+
+3. INSTALLATION & LOKALE VERIFIZIERUNG
+--------------------------------------
+Voraussetzung ist eine installierte Lean 4 / elan Umgebung:
+
+  lake exe cache get
+  lake build
+
+Alternativ kann der Inhalt von RiemannSkalenmodell.lean ohne Installation direkt im offiziellen Lean 4 Web-Editor (https://live.lean-lang.org) geoeffnet und geprueft werden.
+
+
+4. LIZENZ
+---------
+Dieses Werk ist lizenziert unter Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0). Siehe Datei LICENSE.

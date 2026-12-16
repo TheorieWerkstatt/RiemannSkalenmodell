@@ -1,0 +1,10 @@
+name = "RiemannSkalenmodell"
+version = "0.1.0"
+defaultTargets = ["RiemannSkalenmodell"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+
+[[lean_lib]]
+name = "RiemannSkalenmodell"
