@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geschlossenes 1D-Skalenmodell, ℂ-Einbettung &amp; Unverrückbarkeit der Null (Lean 4)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-light: #273549;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 24px 16px 48px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.5rem; color: #fff; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .tab-btn:hover { color: #fff; border-color: var(--accent); }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.1rem; color: #fff; }
+    canvas {
+      width: 100%;
+      height: 360px;
+      display: block;
+      background: #0b1220;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .controls {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .control-group {
+      background: var(--panel-light);
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .control-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill-btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .pill-btn:hover { border-color: var(--accent); }
+    .pill-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      border-color: var(--accent);
+    }
+    .status-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      border-left: 4px solid var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .status-box.nonzero {
+      border-left-color: var(--amber);
+      background: rgba(245, 158, 11, 0.1);
+    }
+    .status-box.zero {
+      border-left-color: var(--green);
+      background: rgba(34, 197, 94, 0.12);
+    }
+    .theorem-tag {
+      display: inline-block;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      padding: 3px 8px;
+      border-radius: 5px;
+      margin-bottom: 8px;
+    }
+    .part-card {
+      margin-bottom: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--panel-light);
+      border: 1px solid var(--border);
+    }
+    .part-card h3 { margin: 0 0 6px; font-size: 0.96rem; color: #fff; }
+    .part-card p { margin: 0; font-size: 0.86rem; color: var(--muted); }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Geschlossenes 1D-Skalenmodell, ℂ-Einbettung &amp; Unverrückbarkeit der Null in Z(t)</h1>
+      <p class="subtitle">Interaktive Veranschaulichung der drei formalisierten Teile aus <code>RiemannSkalenmodell.lean</code> (Lean 4 / Mathlib · CC BY-SA 4.0)</p>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-mode="all">Gesamtmodell (Teile 1–3)</button>
+      <button class="tab-btn" data-mode="part1">Teil 1: 1D-Skala &amp; Nulldurchgang</button>
+      <button class="tab-btn" data-mode="part2">Teil 2: Einbettung in ℂ (Im(z) = 0)</button>
+      <button class="tab-btn" data-mode="part3">Teil 3: Unverrückbare Null (ε &gt; 0)</button>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2 id="canvas-title">Gesamtmodell: 1D-Skala (ℝ), Einbettung (ℂ) &amp; Unverrückbarkeit der Null</h2>
+        <canvas id="modelCanvas" width="760" height="360"></canvas>
+        <div class="legend">
+          <span><i class="dot" style="background:#38bdf8"></i>Unverrückbare Nulllinie (y = 0 / Im(z) = 0)</span>
+          <span><i class="dot" style="background:#f8fafc"></i>Wellenkurve Z(t)</span>
+          <span><i class="dot" style="background:#22c55e"></i>Echter Nulldurchgang Z(γ) = 0</span>
+          <span><i class="dot" style="background:#f59e0b"></i>Minimum über Null Z(t) = ε &gt; 0 (keine Nullstelle)</span>
+        </div>
+
+        <div class="controls">
+          <div class="control-group">
+            <label>
+              <span>Position t entlang der Skala</span>
+              <span id="tValLabel">t = 14.13</span>
+            </label>
+            <input type="range" id="tSlider" min="10" max="35" step="0.01" value="14.13" />
+          </div>
+
+          <div class="control-group">
+            <label>
+              <span>Schnellauswahl für strikt positiven Abstand ε &gt; 0 (niemals 0)</span>
+              <span id="epsLabel">ε = 10⁻¹ &gt; 0</span>
+            </label>
+            <div class="btn-row" id="powerButtons">
+              <button class="pill-btn active" data-exp="-1">10⁻¹</button>
+              <button class="pill-btn" data-exp="-5">10⁻⁵</button>
+              <button class="pill-btn" data-exp="-15">10⁻¹⁵</button>
+              <button class="pill-btn" data-exp="-35">10⁻³⁵ (Planck)</button>
+              <button class="pill-btn" data-exp="-3400">10⁻³⁴⁰⁰</button>
+              <button class="pill-btn" data-exp="-10^13-1">10⁻⁽¹⁰¹³⁺¹⁾</button>
+            </div>
+          </div>
+
+          <div class="status-box zero" id="statusBox">
+            <div id="statusText">Wähle eine Position t oder eine Zehnerpotenz ε &gt; 0.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Logischer Zusammenhang der drei Lean-4-Teile</h2>
+
+        <div class="part-card">
+          <div class="theorem-tag">Teil 1 · Abgeschlossenes1DSystem</div>
+          <h3>1. Geschlossene 1D-Skala (NullLinie : ℝ := 0)</h3>
+          <p>Die reelle Nulllinie bildet den einzigen Bezugspunkt. Über den Zwischenwertsatz erzwingt jeder kontinuierliche Vorzeichenwechsel von Z(t) exakt einen sauberen Durchgang γ auf der Skala.</p>
+        </div>
+
+        <div class="part-card">
+          <div class="theorem-tag">Teil 2 · SymmetrischerDurchgangInC</div>
+          <h3>2. Verlustfreie Einbettung in ℂ (z.im = 0)</h3>
+          <p>Jeder Durchgangspunkt γ wird als komplexer Punkt z = (γ, 0) ∈ ℂ eingebettet. Solange kein imaginärer Versatz auftritt (Im(z) = 0), liegt die Nullstelle exakt auf der Skala.</p>
+        </div>
+
+        <div class="part-card">
+          <div class="theorem-tag">Teil 3 · UnverrueckbareNullMitFormeln</div>
+          <h3>3. Unverrückbarkeit der Null in Z(t)</h3>
+          <p>Kein noch so kleiner Abstand ε &gt; 0 (weder 10⁻³⁵ noch 10⁻⁽¹⁰¹³⁺¹⁾) wird jemals mit 0 gleichgesetzt. Kehrt ein Wellental knapp über der Linie um, bleibt Z(t) &gt; 0 und ist keine Nullstelle.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="text/javascript">
+    const canvas = document.getElementById("modelCanvas");
+    const ctx = canvas.getContext("2d");
+    const tSlider = document.getElementById("tSlider");
+    const tValLabel = document.getElementById("tValLabel");
+    const epsLabel = document.getElementById("epsLabel");
+    const statusBox = document.getElementById("statusBox");
+    const statusText = document.getElementById("statusText");
+    const canvasTitle = document.getElementById("canvas-title");
+
+    let mode = "all";
+    let expStr = "-1";
+
+    function riemannZ(t) {
+      const theta = (t / 2) * Math.log(t / (2 * Math.PI)) - t / 2 - Math.PI / 8;
+      const nMax = Math.max(1, Math.floor(Math.sqrt(t / (2 * Math.PI))));
+      let sum = 0;
+      for (let n = 1; n <= nMax; n++) {
+        sum += Math.cos(theta - t * Math.log(n)) / Math.sqrt(n);
+      }
+      return 2 * sum;
+    }
+
+    const zeros = new Array(14.1347, 21.0220, 25.0109, 30.4249, 32.9351);
+
+    function formatEps() {
+      if (expStr === "-1") return "10⁻¹";
+      if (expStr === "-5") return "10⁻⁵";
+      if (expStr === "-15") return "10⁻¹⁵";
+      if (expStr === "-35") return "10⁻³⁵";
+      if (expStr === "-3400") return "10⁻³⁴⁰⁰";
+      return "10⁻⁽¹⁰¹³⁺¹⁾";
+    }
+
+    function visualOffset() {
+      if (expStr === "-1") return 0.44;
+      if (expStr === "-5") return 0.30;
+      if (expStr === "-15") return 0.22;
+      if (expStr === "-35") return 0.16;
+      if (expStr === "-3400") return 0.11;
+      return 0.08;
+    }
+
+    function updateStatus() {
+      const t = parseFloat(tSlider.value);
+      const zVal = riemannZ(t);
+      const nearestZero = zeros.reduce((a, b) => Math.abs(b - t) < Math.abs(a - t) ? b : a);
+      const distToZero = Math.abs(t - nearestZero);
+      const epsTxt = formatEps();
+
+      tValLabel.textContent = "t = " + t.toFixed(2);
+      epsLabel.textContent = "ε = " + epsTxt + " > 0 (strikt positiv)";
+
+      if (distToZero < 0.12) {
+        statusBox.className = "status-box zero";
+        statusText.textContent =
+          "Echter Nulldurchgang bei γ ≈ " + nearestZero.toFixed(4) +
+          ": Vorzeichenwechsel der stetigen Kurve Z(t) durch y = 0 (Im(z) = 0). Vergleichs-Minimum ε = " + epsTxt + " bleibt strikt > 0.";
+      } else {
+        statusBox.className = "status-box nonzero";
+        statusText.textContent =
+          "Keine Nullstelle (Z(" + t.toFixed(2) + ") ≈ " + zVal.toFixed(3) +
+          " ≠ 0): Auch ein Wellental mit Abstand ε = " + epsTxt + " > 0 bleibt strikt positiv und verfehlt y = 0.";
+      }
+    }
+
+    function drawWaveView(splitRightForComplex) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const plotW = splitRightForComplex ? w * 0.56 : w;
+      const padL = 48, padR = 24, padT = 28, padB = 34;
+      const innerW = plotW - padL - padR;
+      const innerH = h - padT - padB;
+      const midY = padT + innerH / 2;
+
+      const tMin = 10, tMax = 35;
+      const yScale = innerH / 6.2;
+
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1;
+      for (let t = 10; t <= 35; t += 5) {
+        const x = padL + ((t - tMin) / (tMax - tMin)) * innerW;
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, h - padB);
+        ctx.stroke();
+        ctx.fillStyle = "#64748b";
+        ctx.font = "11px sans-serif";
+        ctx.fillText("t=" + t, x - 12, h - 12);
+      }
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(padL, midY);
+      ctx.lineTo(plotW - padR, midY);
+      ctx.stroke();
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText("y = 0", 10, midY + 4);
+
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let px = 0; px <= innerW; px++) {
+        const t = tMin + (px / innerW) * (tMax - tMin);
+        const y = midY - riemannZ(t) * yScale;
+        if (px === 0) ctx.moveTo(padL + px, y);
+        else ctx.lineTo(padL + px, y);
+      }
+      ctx.stroke();
+
+      zeros.forEach((g, idx) => {
+        const gx = padL + ((g - tMin) / (tMax - tMin)) * innerW;
+        ctx.fillStyle = "#22c55e";
+        ctx.beginPath();
+        ctx.arc(gx, midY, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#86efac";
+        ctx.font = "11px sans-serif";
+        ctx.fillText("γ" + (idx + 1), gx - 7, midY - 10);
+      });
+
+      const curT = parseFloat(tSlider.value);
+      const curX = padL + ((curT - tMin) / (tMax - tMin)) * innerW;
+      const curY = midY - riemannZ(curT) * yScale;
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.5)";
+      ctx.setLineDash(new Array(4, 4));
+      ctx.beginPath();
+      ctx.moveTo(curX, padT);
+      ctx.lineTo(curX, h - padB);
+      ctx.stroke();
+      ctx.setLineDash(new Array());
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(curX, curY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (mode === "all" || mode === "part3") {
+        const demoT = 27.7;
+        const dx = padL + ((demoT - tMin) / (tMax - tMin)) * innerW;
+        const offsetPx = visualOffset() * yScale * 1.6;
+        const dy = midY - offsetPx;
+
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash(new Array(3, 3));
+        ctx.beginPath();
+        ctx.moveTo(dx, midY);
+        ctx.lineTo(dx, dy);
+        ctx.stroke();
+        ctx.setLineDash(new Array());
+
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.arc(dx, dy, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fcd34d";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText("ε = " + formatEps() + " > 0", dx - 65, dy - 10);
+      }
+
+      if (splitRightForComplex) {
+        const cLeft = plotW + 16;
+        const cRight = w - 20;
+        const cMidX = (cLeft + cRight) / 2;
+        const cMidY = midY;
+
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cLeft, padT, cRight - cLeft, innerH);
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(cLeft + 10, cMidY);
+        ctx.lineTo(cRight - 10, cMidY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#475569";
+        ctx.setLineDash(new Array(4, 4));
+        ctx.beginPath();
+        ctx.moveTo(cMidX, padT + 14);
+        ctx.lineTo(cMidX, h - padB - 14);
+        ctx.stroke();
+        ctx.setLineDash(new Array());
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 12px sans-serif";
+        ctx.fillText("Einbettung in ℂ (Teil 2)", cLeft + 12, padT + 20);
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "11px sans-serif";
+        ctx.fillText("Skala: Im(z) = 0", cLeft + 12, cMidY - 8);
+
+        ctx.fillStyle = "#22c55e";
+        ctx.beginPath();
+        ctx.arc(cMidX - 35, cMidY, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#86efac";
+        ctx.fillText("z = (γ, 0) ∈ Skala", cMidX - 80, cMidY + 18);
+
+        const offY = cMidY - visualOffset() * yScale * 1.6;
+        const offX = cMidX + 45;
+        ctx.strokeStyle = "#f59e0b";
+        ctx.setLineDash(new Array(3, 3));
+        ctx.beginPath();
+        ctx.moveTo(offX, cMidY);
+        ctx.lineTo(offX, offY);
+        ctx.stroke();
+        ctx.setLineDash(new Array());
+
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.arc(offX, offY, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fcd34d";
+        ctx.font = "11px monospace";
+        ctx.fillText("Im(z) = " + formatEps(), offX - 48, offY - 10);
+      }
+    }
+
+    function render() {
+      updateStatus();
+      drawWaveView(mode === "all" || mode === "part2");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        mode = btn.dataset.mode;
+        if (mode === "all") canvasTitle.textContent = "Gesamtmodell: 1D-Skala (ℝ), Einbettung (ℂ) & Unverrückbarkeit der Null";
+        if (mode === "part1") canvasTitle.textContent = "Teil 1: Geschlossenes 1D-System & Nulldurchgänge (Abgeschlossenes1DSystem)";
+        if (mode === "part2") canvasTitle.textContent = "Teil 2: Verlustfreie Einbettung in die komplexe Ebene ℂ (SymmetrischerDurchgangInC)";
+        if (mode === "part3") canvasTitle.textContent = "Teil 3: Unverrückbarkeit der Null & Wellenformel Z(t) (UnverrueckbareNullMitFormeln)";
+        render();
+      });
+    });
+
+    tSlider.addEventListener("input", render);
+
+    document.querySelectorAll("#powerButtons .pill-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#powerButtons .pill-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        expStr = btn.dataset.exp;
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
